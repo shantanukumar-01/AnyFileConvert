@@ -2,7 +2,21 @@
 
 **[Open the live demo ↗](https://shantanukumar-01.github.io/AnyFileConvert/)** · [Download the offline ZIP](https://github.com/shantanukumar-01/AnyFileConvert/archive/refs/heads/main.zip) · [Run the tests](#testing-and-reliability)
 
-Compress presentations, convert documents, resize images and prepare printable passport photos in your browser. The image editor and converter include sample files.
+Compress files, edit PDF pages, prepare passport photos and convert media on your device. Explore the built-in examples or [open the tool collection](https://shantanukumar-01.github.io/AnyFileConvert/#tools).
+
+## Tools and workflows
+
+| Workspace | What you can do |
+| --- | --- |
+| [Tools](https://shantanukumar-01.github.io/AnyFileConvert/#tools) | Merge PDFs in a chosen file order, split into one PDF per page, rotate or reorder pages, and add an opening password. |
+| Slides | Export a basic PPTX as an image-based PDF. This supports simple text, raster images and fills. Review the output for missing or shifted content. |
+| Images | Read printed English text with offline OCR, remove a plain connected background, or generate a QR code from text or a URL. |
+| Archives | Create a ZIP or select individual files to extract. Only open files you trust. |
+| Media | Record an audio or video copy in WebM. Processing runs in real time. Keep the tab visible and check playback before sharing. |
+| [Image editor](https://shantanukumar-01.github.io/AnyFileConvert/#pixel) | Compare the original against the export with a draggable divider. Undo and redo edits for the current photo. |
+| [Compress](https://shantanukumar-01.github.io/AnyFileConvert/#compress) | Set an optional size per file, see a suggested quality and save a single result or batch ZIP. |
+
+**Quick guides** · [5 MB PowerPoint](compress-ppt-to-5mb.html) · [200 KB PDF](compress-pdf-to-200kb.html) · [50 KB photo](resize-photo-to-50kb.html) · [JPG to PDF](jpg-to-pdf.html) · [Indian passport photo](passport-photo-india.html) · [20 KB image](compress-image-to-20kb.html)
 
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white) ![CSS](https://img.shields.io/badge/CSS-663399?style=flat-square&logo=css&logoColor=white) ![JavaScript](https://img.shields.io/badge/JavaScript-18181B?style=flat-square&logo=javascript) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0F172A?style=flat-square&logo=tailwindcss)
 
@@ -13,7 +27,7 @@ Compress presentations, convert documents, resize images and prepare printable p
 
 ## [Compress a PowerPoint, Word document or PDF](https://shantanukumar-01.github.io/AnyFileConvert/#compress)
 
-1. Open **Compress** and select a `.pptx`, `.docx` or `.pdf` file up to 100 MB.
+1. Open **Compress** and select up to 50 PPTX, DOCX, PDF, JPG, PNG or WebP files (100 MB total).
 2. Start with **Balanced**. Use **High quality** for fine detail or **Smallest size** for tighter attachment limits.
 3. Optionally choose a **Target size** or enter a **Custom** limit in KB or MB. **Off** uses the selected quality alone.
 4. Select **Compress file**, compare the two sizes and download the smaller copy. Check the result before sharing it.
@@ -30,7 +44,7 @@ Targets are upper limits (1 KB = 1,000 bytes). Compression starts at the selecte
 
 In the image studio, single JPG, WebP and PDF exports preserve the chosen dimensions. If lowering quality cannot meet the limit, the export stops with a warning. Printable sheets are unaffected.
 
-Image-heavy files benefit most. The compressor targets embedded JPEG and PNG images in Office files and compatible RGB images in PDFs. It leaves Office slide and document XML intact. It does not re-encode videos or flatten slides into screenshots. If the result is larger, the original is kept and no download is offered.
+Image-heavy files benefit most. The compressor targets embedded JPEG and PNG images in Office files and compatible RGB images in PDFs. It leaves Office slide and document XML intact. It does not re-encode videos or flatten slides into screenshots. For a single file, the app offers a download only when the result is smaller. In batches, unchanged originals are included, unreadable files are flagged and skipped, and savings are measured before ZIP packaging. A mixed selection uses the first file’s presets and one limit per file. Use Custom for any other limit. Image compression may reduce dimensions. Use the image editor when dimensions must stay fixed.
 
 Older `.ppt` and `.doc` files need to be saved as `.pptx` and `.docx` in Office first. Avoid signed or encrypted files. Some PDFs use unsupported image encodings or masks, and large documents may exceed browser memory.
 
@@ -50,7 +64,7 @@ Older `.ppt` and `.doc` files need to be saved as `.pptx` and `.docx` in Office 
 No backend, account or build tool is required.
 
 1. Clone the repository or extract the entire ZIP. Keep the JavaScript files and the `vendor/` directory alongside `index.html`.
-2. Open `index.html` in a modern browser (Chromium is the tested browser).
+2. Run `python -m http.server 8000 --bind 127.0.0.1` and open [localhost](http://127.0.0.1:8000). Opening `index.html` directly also supports most workflows, except installation and OCR.
 3. In **Image & Passport Tools**, select **Load Demo Portrait** or import your own image.
 4. In **File Converter**, select **Try sample files** to explore supported conversions, or add your own files.
 5. Choose output options and download the result. For photo sheets, print at actual size rather than scaling to fit.
@@ -71,7 +85,11 @@ Photo sheets follow a separate path. The app calculates the print layout from th
 
 ## Privacy and offline use
 
-The current application does not require a server or user account for conversions. File processing takes place in the browser. The release bundles its conversion libraries, so the primary workflows are intended to work without a network connection. Never submit confidential files to a deployment whose source or behavior you haven't verified.
+Open the hosted site once online and wait for **Ready offline**. Choose **Install app** or your browser’s Add to Home Screen option where supported. The service worker caches app files and English OCR data. Clearing browser storage removes offline access. For updates, increment the cache version in `sw.js` whenever bundled resources change and close existing app tabs after the new worker installs.
+
+Recent downloads stores up to 15 records locally (extension, size and time). Select **Clear history** to erase them. The app also remembers the theme. File contents and passwords are not added to this history.
+
+The application does not require an account for conversions. File processing takes place in the browser. The release bundles its conversion libraries, so the primary workflows are intended to work without a network connection. Never submit confidential files to a deployment whose source or behavior you haven't verified.
 
 ## Testing and reliability
 
@@ -91,6 +109,7 @@ The [compression test](tests/compression.py) generates sample documents, downloa
 python -m pip install Pillow PyMuPDF python-pptx python-docx
 python tests/compression.py
 python tests/targets.py
+python tests/workspace.py
 ```
 
 ### Manual checks
@@ -103,7 +122,12 @@ python tests/targets.py
 
 ## Known limitations
 
-- PDF extraction requires selectable text; scanned pages are not OCR-processed.
+- PDF text extraction needs selectable text. For scans, export a page as PNG and use Image to text. OCR is English only.
+- PDF editing is intended for unsigned, unencrypted documents. Forms, links and bookmarks may change when copying pages. Keep your originals. Password protection needs a secure context.
+- PPTX export does not preserve animations, master layouts, embedded video or charts. Legacy PPT needs conversion to PPTX first.
+- Background removal works best with a solid border color. Fine hair, shadows or clutter may need manual cleanup elsewhere.
+- Media conversion depends on browser decoding and WebM recording support. Small files may grow. The app flags larger results.
+- ZIP extraction supports up to 200 entries totaling 100 MB unpacked. Encrypted archives are unsupported.
 - Some complex document layouts can change during conversion; Word-compatible DOC exports use HTML.
 - Devanagari and Kannada text conversion is excluded to avoid corrupted output.
 - Large files can exceed available browser memory.
@@ -119,7 +143,7 @@ python tests/targets.py
 
 ## Third-party libraries
 
-AnyFileConvert uses the client-side libraries listed above. Their bundled code remains subject to their respective original licenses and notices. No open-source license for the project's original code is asserted by this README.
+Additional libraries include Tesseract.js and its English language model, PDFSmaller PDF Encrypt and QR Code Generator. See [third-party notices](vendor/NOTICES.txt). AnyFileConvert uses the client-side libraries listed above. Their bundled code remains subject to their respective original licenses and notices. No open-source license for the project's original code is asserted by this README.
 
 ---
 

@@ -38,16 +38,19 @@ window.sizeTargets = (() => {
         choices.append(button);
       }
     }
-    function read() {
+    function read(focus=true) {
       if (selected !== 'Custom') return selected * 1000;
       const bytes = Math.floor(field.valueAsNumber * Number(unit.value));
       if (!Number.isSafeInteger(bytes) || bytes < 1) {
-        field.focus();
+        if(focus) field.focus();
         throw Error('Enter a positive target size in KB or MB.');
       }
       return bytes;
     }
-    return {set,read, active: () => Boolean(selected)};
+    function choose(label) {
+      [...choices.children].find(item => item.textContent === label)?.click();
+    }
+    return {set,read,choose, active: () => Boolean(selected)};
   }
 
   // Always encode from the original. Try both endpoints before refining.
@@ -69,7 +72,7 @@ window.sizeTargets = (() => {
     return best;
   }
   function labelEstimate() {
-    document.getElementById('estimate-label').textContent = image.active() ? 'Before target' : 'Est. File Size';
+    scheduleSizeEstimate();
   }
   const image = picker('img-limit', labelEstimate);
   function sync() {
@@ -94,7 +97,21 @@ window.sizeTargets = (() => {
   };
   const pause = () => new Promise(resolve => setTimeout(resolve, 0));
   const maxPixels = 32000000;
-  let file, output, busy = false;
+  let file, output, busy = false, files = [];
+  const kind = f => /\.(png|jpe?g|webp)$/i.test(f.name) ? 'image' : f.name.split('.').pop().toLowerCase();
+  function advice() {
+    if (!file) return '';
+    let limit;
+    try { limit = target.read(false); } catch { return 'Enter a positive size to get a recommendation.'; }
+    const largest = Math.max(...files.map(f => f.size));
+    const ratio = limit ? limit / largest : 0;
+    if (ratio >= 1) return 'All selected files fit the limit already.';
+    const level = limit ? (ratio < .25 ? 'Smallest size' : ratio < .6 ? 'Balanced' : 'High quality') :
+      largest > 15000000 ? 'Smallest size' : largest > 2000000 ? 'Balanced' : 'High quality';
+    return 'Suggested: ' + level + (limit ? ' to save at least ' + Math.ceil((1-ratio)*100) + '% on the largest file.' : ' based on file size.') +
+      (files.length > 1 ? ' Limits apply per file. Originals are included if no smaller copy is needed.' : '') +
+      (files.some(f=>kind(f)==='image') ? ' Large images may be resized. PNG keeps transparency.' : '');
+  }
   function openCompressor() {
     if (location.hash === '#compress') switchMode('compress');
   }
@@ -106,29 +123,40 @@ window.sizeTargets = (() => {
   }
   function resetResult() {
     output = null;
+    el('list').replaceChildren();
+    el('progress').hidden = true;
+    el('advice').textContent = advice();
     el('result').hidden = true;
     tell(file ? 'Ready to compress.' : 'Choose a file to begin.');
   }
   const target = sizeTargets.picker('cmp-limit', resetResult);
-  function select(next) {
+  let initialTarget = new URLSearchParams(location.search).get('target');
+  function select(items) {
     if (busy) return;
-    const error = !next ? '' : !/\.(pdf|docx|pptx)$/i.test(next.name)
-      ? 'Choose a .pptx, .docx or .pdf file. Save older Office files in the newer format first.'
-      : !next.size ? 'The selected file is empty.' : next.size > 100000000 ? 'Choose a file under 100 MB.' : '';
-    file = error ? null : next;
-    target.set(file ? file.name.split('.').pop().toLowerCase() : null);
+    files = Array.from(items || []);
+    const error = files.some(f=>!/\.(pdf|pptx|docx|png|jpe?g|webp)$/i.test(f.name))
+      ? 'Use PPTX, DOCX, PDF, JPG, PNG or WebP files.'
+      : files.some(f=>!f.size) ? 'Remove empty files first.'
+      : files.length > 50 || files.reduce((n,f)=>n+f.size,0)>100000000 ? 'Choose up to 50 files totaling 100 MB.' : '';
+    if (error) files = [];
+    file = files[0];
+    target.set(file ? kind(file) : null);
+    if (file && initialTarget) { target.choose(initialTarget); initialTarget = null; }
     el('file').value = '';
-    el('name').textContent = file ? file.name : 'Drop your file here';
-    el('info').textContent = file ? formatBytes(file.size) : 'One PowerPoint, Word or PDF file · Up to 100 MB';
-    el('select').textContent = file ? 'Change file' : 'Choose file';
+    el('name').textContent = files.length > 1 ? files.length+' files' : file?.name || 'Drop files here';
+    el('info').textContent = file ? formatBytes(files.reduce((n,f)=>n+f.size,0)) +
+      (files.length>1 ? ' · '+files.map(f=>f.name).join(', ') : '') : 'PPTX, Word, PDF or images · 100 MB total';
+    el('select').textContent = file ? 'Change selection' : 'Choose files';
     el('clear').hidden = !file;
     el('run').disabled = !file;
+    el('run').textContent = files.length>1 ? 'Compress all' : 'Compress file';
+    el('download').textContent = files.length>1 ? 'Download ZIP' : 'Download compressed file';
     resetResult();
-    if (error) tell(error, true);
+    if (error) tell(error,true);
   }
-  el('clear').onclick = () => select(null);
+  el('clear').onclick = () => select([]);
   el('zone').onclick = () => el('file').click();
-  el('file').onchange = e => select(e.target.files[0]);
+  el('file').onchange = e => select(e.target.files);
   el('options').onchange = resetResult;
   el('zone').ondragover = e => { e.preventDefault(); el('zone').classList.add('dragging'); };
   el('zone').ondragleave = () => el('zone').classList.remove('dragging');
@@ -136,8 +164,7 @@ window.sizeTargets = (() => {
     e.preventDefault();
     el('zone').classList.remove('dragging');
     if (busy) return;
-    if (e.dataTransfer.files.length !== 1) return tell('Drop one document at a time.', true);
-    select(e.dataTransfer.files[0]);
+    select(e.dataTransfer.files);
   };
 
   async function shrink(image, type, profile) {
@@ -238,50 +265,95 @@ window.sizeTargets = (() => {
     return {blob:new Blob([bytes],{type:'application/pdf'}),count};
   }
 
+
+  async function compressOne(src, profile, limit) {
+    const ext = kind(src);
+    if (limit && src.size <= limit) return {blob:src,count:0};
+    let bitmap;
+    try {
+      if (ext==='image') {
+        bitmap = await createImageBitmap(src);
+        if (bitmap.width*bitmap.height>maxPixels) throw Error('Image exceeds 32 megapixels.');
+      }
+      const result = await sizeTargets.fit(limit,async amount => {
+        const settings = {
+          edge:Math.round(profile.edge*(1-amount)+360*amount),
+          quality:profile.quality*(1-amount)+.22*amount
+        };
+        if (bitmap) {
+          const type = /\.png$/i.test(src.name) ? 'image/png' : /\.webp$/i.test(src.name) ? 'image/webp' : 'image/jpeg';
+          const out = await shrink(bitmap,type,settings);
+          if (!out) throw Error('Cannot encode image.');
+          return {blob:new Blob([out.bytes],{type}),count:1};
+        }
+        return ext==='pdf' ? pdf(src,settings) : office(src,ext,settings);
+      },3);
+      return result.blob.size < src.size ? result : {blob:src,count:0};
+    } finally { bitmap?.close(); }
+  }
+
   el('run').onclick = async () => {
     if (!file || busy) return;
     let limit;
-    try { limit = target.read(); }
-    catch (e) { return tell(e.message,true); }
-    if (limit && file.size <= limit) return tell('Already within target. Keep the original for full quality.');
+    try { limit = target.read(); } catch (e) { return tell(e.message,true); }
+    if (limit && files.every(f=>f.size<=limit)) return tell('Already within target. Keep the original for full quality.');
     busy=true;
     resetResult();
     const controls=[el('limit'),el('zone'),el('run'),el('clear'),...el('options').querySelectorAll('input')];
     controls.forEach(c=>c.disabled=true);
-    const ext=file.name.split('.').pop().toLowerCase();
     const profile=profiles[el('options').querySelector(':checked').value];
+    const batch=files.length>1, archive=batch ? new JSZip() : null;
+    const meter=el('progress');
+    meter.hidden=false;
+    meter.max=files.length+1;
+    meter.value=0;
     try {
-      tell('Reading file…');
-      await pause();
-      const {blob,count}=await sizeTargets.fit(limit, amount => {
-        const settings = {
-          edge: Math.round(profile.edge * (1 - amount) + 360 * amount),
-          quality: profile.quality * (1 - amount) + .22 * amount
-        };
-        return ext==='pdf' ? pdf(file,settings) : office(file,ext,settings);
-      }, 3);
-      if (blob.size>=file.size) {
-        if (limit) return tell('Target missed. No smaller copy found. Keep the original.',true);
-        tell('No smaller copy at this level. Try a stronger setting or keep your original.');
-        return;
+      let missed=0, errors=0, before=0, after=0;
+      for (const [i,src] of files.entries()) {
+        tell('Processing '+(i+1)+' of '+files.length+'…');
+        await pause();
+        const row=document.createElement('p');
+        if (batch) el('list').append(row);
+        try {
+          const {blob}=await compressOne(src,profile,limit);
+          const over=limit && blob.size>limit;
+          if (over) missed++;
+          before+=src.size;
+          after+=blob.size;
+          row.textContent=src.name+' · '+formatBytes(src.size)+' → '+formatBytes(blob.size)+
+            (blob===src?' · original':' · '+Math.round(100*(1-blob.size/src.size))+'% saved')+(over?' · over target':'');
+          if (batch) archive.file((i+1)+'-'+src.name.replace(/[\\/]/g,'_'),blob);
+          else if (src===blob) return tell(limit?'Target missed. No smaller copy found.':'No smaller copy at this level. Keep the original.',!!limit);
+          else output=blob;
+        } catch (err) {
+          if (!batch) throw err;
+          errors++;
+          row.textContent=src.name+' · unable to process, omitted from ZIP';
+        }
+        meter.value=i+1;
       }
-      const saved=100*(1-blob.size/file.size);
-      output=blob;
-      el('before').textContent=formatBytes(file.size);
-      el('after').textContent=formatBytes(blob.size);
+      if (!before) return tell('No readable files.',true);
+      if (batch) {
+        tell('Preparing ZIP…');
+        output=await archive.generateAsync({type:'blob'},m=>meter.value=files.length+m.percent/100);
+      }
+      meter.value=meter.max;
+      el('before').textContent=formatBytes(before);
+      el('after').textContent=formatBytes(after);
       el('result').hidden=false;
-      const missed = limit && blob.size > limit;
-      const note = !limit ? '' : missed ? 'Target missed. Download exceeds the limit. ' : 'Target met. ';
-      tell(note + (saved<.1?'<0.1':saved.toFixed(1))+'% smaller · '+(count?count+' image'+(count===1?'':'s')+' optimized':'Document structure compressed'),Boolean(missed));
+      const note=!limit?'':missed?'Target missed. '+missed+' over limit. ':'Target met. ';
+      tell(note+(100*(1-after/before)).toFixed(1)+'% saved'+(batch?' before ZIP packaging.':'')+
+        (errors?' '+errors+' skipped.':''),!!(missed||errors));
     } catch(e) {
-      tell(/^(Signed |This document is too large|This is not a valid)/.test(e.message)?e.message:
-        'Unable to compress this document. Check that it opens, is not encrypted, and has the correct file extension.',true);
+      tell(/^(Signed |This document is too large|This is not a valid|Image exceeds)/.test(e.message)?e.message:
+        'Unable to compress. Check the file format and encryption.',true);
     } finally {
       busy=false;
+      meter.hidden=true;
       controls.forEach(c=>c.disabled=false);
     }
   };
   el('download').onclick = () => {
-    if (output && file) triggerDownload(output,file.name.replace(/\.[^.]+$/, '-compressed.'+file.name.split('.').pop().toLowerCase()));
+    if (output && file) triggerDownload(output,files.length>1?'compressed.zip':file.name.replace(/\.[^.]+$/, '-compressed.'+file.name.split('.').pop().toLowerCase()));
   };
 })();

@@ -996,6 +996,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       color: #f1f5f9;
     }
   </style>
+<link rel="stylesheet" href="studio.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon192.png">
+  <link rel="canonical" href="https://shantanukumar-01.github.io/AnyFileConvert/">
 </head>
 <body class="min-h-screen antialiased selection:bg-cyanNeon/30 selection:text-cyanNeon">
 
@@ -1043,6 +1047,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             </div>
           </div>
 
+          <button id="theme" aria-label="Switch color theme">Light mode</button>
           <!-- Mobile Privacy Badge -->
           <div class="flex md:hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanNeon/10 border border-cyanNeon/30 text-[10px] font-mono text-cyanNeon">
             <span class="w-1.5 h-1.5 rounded-full bg-cyanNeon animate-pulse"></span>
@@ -1076,6 +1081,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             <svg class="w-4 h-4 text-cyanNeon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 3l6 6m-6 0h6V3m10 18-6-6m6 0h-6v6"/></svg>
             <span>Compress</span>
           </button>
+          <button id="tab-tools" onclick="switchMode('tools')" class="relative z-10 flex-1 md:flex-none px-4 py-2 text-xs sm:text-sm font-semibold text-slate-400">Tools</button>
         </nav>
 
         <!-- Desktop Holographic Security Badge -->
@@ -1293,6 +1299,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
               </div>
             </div>
 
+            <div id="edit-bar" class="suite glass-panel rounded-2xl p-4" hidden>
+              <div class="actions"><button id="undo" disabled>↶ Undo</button><button id="redo" disabled>↷ Redo</button>
+              <button id="compare-toggle" aria-expanded="false">Compare</button></div>
+              <div id="compare-panel" hidden>
+                <p>Original (left) · Export (right)</p>
+                <div id="split-view"><canvas id="before-view"></canvas><canvas id="after-view"></canvas></div>
+                <input aria-label="Comparison divider" id="divider" type="range" min="0" max="100" value="50">
+                <p id="compare-note" role="status"></p>
+              </div>
+            </div>
             <!-- BONUS PRINTABLE 4x6 PASSPORT SHEET BANNER (Visible when Passport/ID preset active) -->
             <div id="passport-sheet-panel" class="hidden glass-panel rounded-2xl p-4 border border-cyanNeon/40 bg-gradient-to-r from-cyanNeon/10 via-violetNeon/10 to-magentaNeon/10">
               <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -1747,10 +1763,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <div class="grid lg:grid-cols-5 gap-5">
           <div class="holo-card p-5 lg:col-span-3">
             <div class="flex items-center justify-between mb-4 gap-3">
-              <h3 class="font-display text-lg font-bold">Choose a document</h3>
+              <h3 class="font-display text-lg font-bold">Choose files</h3>
               <button id="cmp-clear" class="text-xs text-cyanNeon" hidden>Remove file</button>
             </div>
-            <input id="cmp-file" type="file" accept=".pptx,.docx,.pdf" hidden>
+            <input id="cmp-file" multiple type="file" accept=".pptx,.docx,.pdf,.jpg,.jpeg,.png,.webp" hidden>
             <button id="cmp-zone" class="w-full rounded-2xl border-2 border-dashed border-white/20 hover:border-cyanNeon/70 bg-[#060a16]/80 flex flex-col items-center justify-center gap-5 px-4 py-12 text-center" type="button">
               <span class="flex gap-2 font-mono text-sm font-bold">
                 <span class="px-3 py-2 rounded-lg bg-orange-400/10 text-orange-300">PPTX</span>
@@ -1758,9 +1774,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 <span class="px-3 py-2 rounded-lg bg-rose-400/10 text-rose-300">PDF</span>
               </span>
               <span id="cmp-name" class="font-display text-xl font-bold break-all max-w-full">Drop your file here</span>
-              <span id="cmp-info" class="text-slate-400 text-sm">One PowerPoint, Word or PDF file · Up to 100 MB</span>
+              <span id="cmp-info" class="text-slate-400 text-sm">PPTX, Word, PDF or images · 100 MB total</span>
               <span id="cmp-select" class="holo-btn rounded-xl px-6 py-3 text-obsidian text-sm font-bold">Choose file</span>
             </button>
+            <div class="suite">
+              <p id="cmp-advice" role="status"></p>
+              <progress id="cmp-progress" hidden></progress><div id="cmp-list"></div>
+            </div>
             <p class="text-sm text-slate-400 mt-4">For older .ppt and .doc files, use Save As in Office to create a .pptx or .docx copy first.</p>
           </div>
           <div class="holo-card p-5 lg:col-span-2">
@@ -1794,7 +1814,32 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         </div>
         <p class="text-sm text-slate-400 mt-5 leading-relaxed">Works best on documents with large photos. Text, animations and videos are not targeted. Results vary with image quality and format. Keep the original and check the copy before sharing. Signed and password-protected documents are unsupported.</p>
       </section>
+      <section id="mode-tools" class="mode-section hidden suite">
+          <div class="tool-layout">
+            <div id="tool-menu" aria-label="Choose a tool"></div>
+            <div class="holo-card tool-panel">
+              <h3 id="tool-title"></h3><p id="tool-guide"></p>
+              <fieldset id="tool-form">
+                <input id="tool-files" type="file" aria-label="Source files">
+                <div id="tool-fields"></div>
+                <button class="primary" id="tool-run">Create</button>
+              </fieldset>
+              <button id="media-stop" hidden>Cancel recording</button>
+              <progress id="tool-progress" hidden></progress>
+              <p id="tool-status" role="status"></p>
+              <div id="tool-results"></div>
+            </div>
+          </div>
+        </section>
     </main>
+    <aside class="suite extras">
+      <details id="recent"><summary>Recent downloads</summary>
+        <p>Only format, size and time are saved on this device. No names or file contents.</p>
+        <ol id="activity"></ol><button id="clear-history">Clear history</button>
+      </details>
+      <button id="install">Install app</button><span id="offline" role="status"></span>
+      <div id="guides"></div>
+    </aside>
 
     <!-- FOOTER -->
     <footer class="border-t border-white/10 mt-10 py-5 px-4 text-center text-xs text-slate-500 font-mono">
@@ -2119,7 +2164,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
        5. NAVIGATION & LIQUID PILL INDICATOR
        ========================================================================= */
     function switchMode(mode) {
-      for (const key of ['pixel','converter','compress']) {
+      for (const key of ['pixel','converter','compress','tools']) {
         document.getElementById('mode-'+key).classList.toggle('hidden',mode!==key);
         const tab=document.getElementById('tab-'+key);
         tab.classList.toggle('text-white',mode===key);
@@ -2131,9 +2176,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (mode === 'pixel') {
         heroTitle.innerHTML = 'Image Resizer <span class="bg-gradient-to-r from-cyanNeon via-violetNeon to-magentaNeon bg-clip-text text-transparent">&amp; Passport Photo Maker</span>';
         heroSub.textContent = 'Resize and compress images, choose a passport photo size or create a printable 4×6 sheet. For PDFs and documents, select File Converter.';
+      } else if (mode === 'tools') {
+        heroTitle.textContent = 'File tools';
+        heroSub.textContent = 'Work with pages, photos, archives and media. Files stay on this device.';
       } else if (mode === 'compress') {
-        heroTitle.innerHTML = 'Compress <span class="bg-gradient-to-r from-cyanNeon via-violetNeon to-magentaNeon bg-clip-text text-transparent">PowerPoint, Word &amp; PDF</span>';
-        heroSub.textContent = 'Shrink embedded images directly in your browser. Compare file sizes before downloading a copy.';
+        heroTitle.innerHTML = 'Compress <span class="bg-gradient-to-r from-cyanNeon via-violetNeon to-magentaNeon bg-clip-text text-transparent">documents &amp; photos</span>';
+        heroSub.textContent = 'Choose one file or a batch. Compare output sizes before saving.';
       } else {
         heroTitle.innerHTML = 'Free <span class="bg-gradient-to-r from-magentaNeon via-violetNeon to-cyanNeon bg-clip-text text-transparent">Online File Converter</span>';
         heroSub.textContent = 'Convert PDF to Word, JPG to PDF, Word to PDF or Excel to CSV. Choose one file or convert several at once.';
@@ -2714,6 +2762,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
     function handleQualityChange(val) {
       pixelState.quality = parseInt(val, 10) / 100;
+      window.trackEdits?.();
       document.getElementById('quality-label').textContent = `${val}%`;
       scheduleSizeEstimate();
     }
@@ -2880,6 +2929,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
 
     function renderPreviewCanvas() {
+      window.trackEdits?.();
       if (!pixelState.sourceImage) return;
       const canvas = document.getElementById('preview-canvas');
 
@@ -2905,29 +2955,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
 
     function scheduleSizeEstimate() {
-      if (!pixelState.sourceImage) return;
-      clearTimeout(pixelState.estimateTimer);
-      pixelState.estimateTimer = setTimeout(async () => {
-        try {
-          const blob = await generateFullResolutionOutputBlob();
-          pixelState.lastEstimatedBlob = blob;
-          document.getElementById('hud-out-size').textContent = formatBytes(blob.size);
-
-          const deltaEl = document.getElementById('hud-size-delta');
-          if (pixelState.sourceSizeBytes > 0) {
-            const pct = Math.round(((blob.size - pixelState.sourceSizeBytes) / pixelState.sourceSizeBytes) * 100);
-            if (pct <= 0) {
-              deltaEl.textContent = `${Math.abs(pct)}% smaller`;
-              deltaEl.className = 'font-mono text-[11px] text-emerald-400';
-            } else {
-              deltaEl.textContent = `+${pct}% larger`;
-              deltaEl.className = 'font-mono text-[11px] text-amber-400';
-            }
-          }
-        } catch (err) {
-          document.getElementById('hud-out-size').textContent = 'Ready';
-        }
-      }, 220);
+      window.liveEstimate?.();
     }
 
     // Add print resolution without recompressing canvas pixels.
@@ -4395,6 +4423,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       const a = document.createElement('a');
       a.href = url;
       a.download = filename;
+      window.logExport?.(filename,blob.size);
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -4443,5 +4472,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   </script>
   <script src="vendor/pdf-lib.min.js"></script>
   <script src="compress.js"></script>
+  <script src="vendor/pdf-encrypt.umd.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/tesseract.min.js"></script>
+  <script src="slides.js"></script>
+  <script src="tools.js"></script>
+  <script src="studio.js"></script>
 </body>
 </html>

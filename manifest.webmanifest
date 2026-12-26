@@ -1,0 +1,21 @@
+{
+  "name": "AnyFileConvert",
+  "short_name": "AnyFileConvert",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#060b17",
+  "theme_color": "#04060d",
+  "icons": [
+    {
+      "src": "icon192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
