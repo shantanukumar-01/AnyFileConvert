@@ -797,6 +797,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       border: 1px solid rgba(255, 255, 255, 0.09);
       box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.55);
     }
+    .limits {min-width:0;margin-top:16px;color:#d4deef;font-size:13px}
+    .limits legend {font-weight:600}
+    .limits .choices,.limits .entry:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+    .limits button,.limits input,.limits select {border-radius:10px;background:#080e1d;border:1px solid #ffffff30;padding:8px 11px;font-size:13px;color:#d4deef}
+    .limits button[aria-pressed=true] {color:#00f5d4;background:#00f5d413;border-color:#00f5d4}
+    .limits input {flex:1;min-width:80px;width:100px}
+    .limits small,#img-limit-hint {display:block;color:#a6b4cc;font-size:12px;line-height:1.5}
+    #img-limit-hint[hidden],.limits[hidden] {display:none}
     #cmp-options label {display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #ffffff26;border-radius:13px;cursor:pointer;background:#080e1d}
     #cmp-options label:has(:checked),#cmp-zone.dragging {border-color:#00f5d4;background:#00f5d411}
     #cmp-options input {accent-color:#00f5d4}
@@ -1272,7 +1280,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                     <div id="hud-out-ratio" class="font-mono text-[11px] text-slate-400">—</div>
                   </div>
                   <div class="glass-panel rounded-xl p-2.5">
-                    <div class="text-[10px] font-mono uppercase text-slate-400">Est. File Size</div>
+                    <div class="text-[10px] font-mono uppercase text-slate-400" id="estimate-label">Est. File Size</div>
                     <div id="hud-out-size" class="font-mono text-xs sm:text-sm font-bold text-white mt-0.5">Calculating…</div>
                     <div id="hud-size-delta" class="font-mono text-[11px] text-emerald-400">—</div>
                   </div>
@@ -1489,6 +1497,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                   <input type="range" id="slider-quality" min="1" max="100" value="92" oninput="handleQualityChange(this.value)" class="cyber-slider w-full" />
                 </div>
 
+                <fieldset class="limits" id="img-limit" hidden>
+              <legend>Target size (optional)</legend>
+              <div class="choices"></div>
+              <div class="entry" hidden>
+                <input aria-label="Custom target size" type="number" inputmode="decimal" min="0" step="any" placeholder="Enter size">
+                <select aria-label="Size unit"><option value="1000">KB</option><option value="1000000">MB</option></select>
+              </div>
+              <small>On download, quality may drop to fit the limit. Dimensions stay fixed. Applies to a single export only.</small>
+            </fieldset>
+                <p id="img-limit-hint" hidden>Choose JPG, WebP or PDF to set a target size.</p>
                 <!-- Primary Download CTA -->
                 <button id="btn-download-pixel" onclick="downloadProcessedImage()"
                   class="w-full py-3.5 px-5 rounded-2xl holo-btn text-obsidian font-display font-bold text-sm sm:text-base tracking-wide flex items-center justify-center gap-2.5">
@@ -1753,6 +1771,15 @@ https://github.com/nodeca/pako/blob/main/LICENSE
                 <label><input type="radio" name="level" value="balanced" checked><span><strong>Balanced</strong><small>Good for class submissions and sharing.</small></span></label>
                 <label><input type="radio" name="level" value="strong"><span><strong>Smallest size</strong><small>Reduce image detail for smaller attachments.</small></span></label>
               </div>
+            </fieldset>
+            <fieldset class="limits" id="cmp-limit" hidden>
+              <legend>Target size (optional)</legend>
+              <div class="choices"></div>
+              <div class="entry" hidden>
+                <input aria-label="Custom target size" type="number" inputmode="decimal" min="0" step="any" placeholder="Enter size">
+                <select aria-label="Size unit"><option value="1000">KB</option><option value="1000000">MB</option></select>
+              </div>
+              <small>Starts at your selected level and may reduce image detail further to fit. 1 MB = 1,000 KB.</small>
             </fieldset>
             <button id="cmp-run" class="holo-btn w-full rounded-xl py-3 mt-5 font-bold text-obsidian disabled:opacity-50" disabled>Compress file</button>
             <p id="cmp-status" class="text-sm mt-3 text-slate-300" role="status" aria-live="polite">Choose a file to begin.</p>
@@ -2671,6 +2698,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
     function setOutputFormat(fmt) {
       pixelState.format = fmt;
+      window.sizeTargets?.sync();
       document.querySelectorAll('.fmt-btn').forEach((b) => {
         const active = b.dataset.fmtBtn === fmt;
         b.className = active
@@ -2751,6 +2779,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       if (!p) return;
 
       pixelState.activePreset = p;
+      window.sizeTargets?.sync();
       pixelState.targetW = p.w;
       pixelState.targetH = p.h;
       pixelState.dpi = p.dpi;
@@ -2797,6 +2826,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     function clearActivePreset() {
       if (!pixelState.activePreset) return;
       pixelState.activePreset = null;
+      window.sizeTargets?.sync();
       document.getElementById('badge-active-preset').classList.add('hidden');
       document.getElementById('passport-sheet-panel').classList.add('hidden');
       renderPresets(pixelState.activeCategory);
@@ -2975,27 +3005,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         `4×6″ sheet at 300 DPI · ${grid.count} copies (${grid.cols}×${grid.rows}) · ${p.mmW} × ${p.mmH} mm each. Print at actual size.`;
     }
 
-    async function generateFullResolutionOutputBlob() {
+    async function generateFullResolutionOutputBlob(limit = 0) {
       const off = document.createElement('canvas');
       drawImageOntoCanvas(off, pixelState.targetW, pixelState.targetH);
 
-      if (pixelState.format === 'image/bmp') {
-        return canvasToBmpBlob(off, pixelState.dpi);
+      const {format, dpi, quality} = pixelState;
+      if (format === 'image/bmp') return canvasToBmpBlob(off, dpi);
+      async function encode(amount) {
+        const q = quality * (1 - amount) + .01 * amount;
+        if (format === 'application/pdf') return {blob: await canvasToSinglePdfBlob(off, dpi, q)};
+        const data = await new Promise((resolve,reject) => off.toBlob(
+          b => b && b.type === format ? resolve(b) : reject(Error('Encoding failed')), format, q));
+        return {blob: await withDensity(data,dpi,off.width,off.height)};
       }
-
-      if (pixelState.format === 'application/pdf') {
-        return await canvasToSinglePdfBlob(off, pixelState.dpi, pixelState.quality);
-      }
-
-      const dpi=pixelState.dpi;
-      const encoded=await new Promise((resolve,reject)=>{
-        off.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('Encoding failed'))),
-          pixelState.format,
-          pixelState.quality
-        );
-      });
-      return withDensity(encoded,dpi,off.width,off.height);
+      if (!limit) return (await encode(0)).blob;
+      const {blob} = await sizeTargets.fit(limit, encode, 6);
+      if (blob.size > limit) throw Error('Cannot fit at these dimensions. Increase the target or reduce the image dimensions.');
+      return blob;
     }
 
     async function downloadProcessedImage() {
@@ -3005,12 +3031,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
 
       try {
+        const limit = sizeTargets.image.read();
         triggerScanEffect('pixel-stage-card', 750);
-        const blob = await generateFullResolutionOutputBlob();
         const ext = getExtFromMime(pixelState.format);
         const presetSlug = pixelState.activePreset ? `_${pixelState.activePreset.id}` : `_${pixelState.targetW}x${pixelState.targetH}`;
         const filename = `${pixelState.sourceName}${presetSlug}.${ext}`;
 
+        const blob = await generateFullResolutionOutputBlob(limit);
         triggerDownload(blob, filename);
         spawnCelebrationParticles();
         showToast('Export Complete!', `Saved ${filename} (${formatBytes(blob.size)})`, 'success');
@@ -4377,8 +4404,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     function formatBytes(bytes) {
       if (!bytes || bytes <= 0) return '0 B';
       const units = ['B', 'KB', 'MB', 'GB'];
-      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
-      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1000)), units.length - 1);
+      return `${(bytes / Math.pow(1000, i)).toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
     }
 
     function getExtFromMime(mime) {

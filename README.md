@@ -15,7 +15,20 @@ Compress presentations, convert documents, resize images and prepare printable p
 
 1. Open **Compress** and select a `.pptx`, `.docx` or `.pdf` file up to 100 MB.
 2. Start with **Balanced**. Use **High quality** for fine detail or **Smallest size** for tighter attachment limits.
-3. Select **Compress file**, compare the two sizes and download the smaller copy. Check the result before sharing it.
+3. Optionally choose a **Target size** or enter a **Custom** limit in KB or MB. **Off** uses the selected quality alone.
+4. Select **Compress file**, compare the two sizes and download the smaller copy. Check the result before sharing it.
+
+Targets are upper limits (1 KB = 1,000 bytes). Compression starts at the selected level and tries lower image quality and resolution only if needed. If the document already fits, keep the original. If the target is missed, check the warning and actual size before downloading.
+
+| File | Target sizes |
+| --- | --- |
+| PowerPoint | 1, 2, 5, 10, 20, 25, 50 MB |
+| Word | 200, 500 KB and 1, 2, 5 MB |
+| PDF | 100, 200, 500 KB and 1, 2, 5, 10 MB |
+| JPG and WebP | 20, 50, 100, 200, 500 KB and 1 MB |
+| Passport photos | 20, 50, 100, 200 KB |
+
+In the image studio, single JPG, WebP and PDF exports preserve the chosen dimensions. If lowering quality cannot meet the limit, the export stops with a warning. Printable sheets are unaffected.
 
 Image-heavy files benefit most. The compressor targets embedded JPEG and PNG images in Office files and compatible RGB images in PDFs. It leaves Office slide and document XML intact. It does not re-encode videos or flatten slides into screenshots. If the result is larger, the original is kept and no download is offered.
 
@@ -77,6 +90,7 @@ The [compression test](tests/compression.py) generates sample documents, downloa
 ```sh
 python -m pip install Pillow PyMuPDF python-pptx python-docx
 python tests/compression.py
+python tests/targets.py
 ```
 
 ### Manual checks

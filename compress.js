@@ -1,3 +1,88 @@
+// Decimal upload limits. Off keeps the original single-pass export.
+window.sizeTargets = (() => {
+  const sizes = {
+    image: [20,50,100,200,500,1000],
+    passport: [20,50,100,200],
+    pdf: [100,200,500,1000,2000,5000,10000],
+    pptx: [1000,2000,5000,10000,20000,25000,50000],
+    docx: [200,500,1000,2000,5000]
+  };
+  function picker(id, changed) {
+    const box = document.getElementById(id);
+    const choices = box.querySelector('.choices');
+    const field = box.querySelector('input');
+    const unit = box.querySelector('select');
+    let kind, selected;
+    field.oninput = unit.onchange = changed;
+    function set(next) {
+      if (kind === next) return;
+      kind = next;
+      box.hidden = !kind;
+      selected = 0;
+      choices.replaceChildren();
+      field.parentElement.hidden = true;
+      if (!kind) return;
+      for (const value of [0,...sizes[kind],'Custom']) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = !value ? 'Off' : value === 'Custom' ? value :
+          value >= 1000 ? value/1000 + ' MB' : value + ' KB';
+        button.setAttribute('aria-pressed', String(!value));
+        button.onclick = () => {
+          selected = value;
+          for (const item of choices.children) item.setAttribute('aria-pressed', String(item === button));
+          field.parentElement.hidden = value !== 'Custom';
+          if (value === 'Custom') field.focus();
+          changed();
+        };
+        choices.append(button);
+      }
+    }
+    function read() {
+      if (selected !== 'Custom') return selected * 1000;
+      const bytes = Math.floor(field.valueAsNumber * Number(unit.value));
+      if (!Number.isSafeInteger(bytes) || bytes < 1) {
+        field.focus();
+        throw Error('Enter a positive target size in KB or MB.');
+      }
+      return bytes;
+    }
+    return {set,read, active: () => Boolean(selected)};
+  }
+
+  // Always encode from the original. Try both endpoints before refining.
+  async function fit(limit, encode, rounds) {
+    let best = await encode(0);
+    if (!limit || best.blob.size <= limit) return best;
+    const smallest = await encode(1);
+    if (smallest.blob.size > limit) return smallest.blob.size < best.blob.size ? smallest : best;
+    best = smallest;
+    let low = 0, high = 1;
+    for (let i=0; i<rounds; i++) {
+      const mid = (low + high) / 2;
+      const trial = await encode(mid);
+      if (trial.blob.size <= limit) {
+        best = trial;
+        high = mid;
+      } else low = mid;
+    }
+    return best;
+  }
+  function labelEstimate() {
+    document.getElementById('estimate-label').textContent = image.active() ? 'Before target' : 'Est. File Size';
+  }
+  const image = picker('img-limit', labelEstimate);
+  function sync() {
+    const supported = ['image/jpeg','image/webp','application/pdf'].includes(pixelState.format);
+    document.getElementById('img-limit-hint').hidden = supported;
+    image.set(!supported ? null : pixelState.format === 'application/pdf' ? 'pdf' :
+      pixelState.activePreset?.isPassport ? 'passport' : 'image');
+    labelEstimate();
+  }
+  sync();
+  return {picker,fit,sync,image};
+})();
+
 /* AnyFileConvert document compressor. All work stays in the browser. */
 (() => {
   'use strict';
@@ -24,12 +109,14 @@
     el('result').hidden = true;
     tell(file ? 'Ready to compress.' : 'Choose a file to begin.');
   }
+  const target = sizeTargets.picker('cmp-limit', resetResult);
   function select(next) {
     if (busy) return;
     const error = !next ? '' : !/\.(pdf|docx|pptx)$/i.test(next.name)
       ? 'Choose a .pptx, .docx or .pdf file. Save older Office files in the newer format first.'
       : !next.size ? 'The selected file is empty.' : next.size > 100000000 ? 'Choose a file under 100 MB.' : '';
     file = error ? null : next;
+    target.set(file ? file.name.split('.').pop().toLowerCase() : null);
     el('file').value = '';
     el('name').textContent = file ? file.name : 'Drop your file here';
     el('info').textContent = file ? formatBytes(file.size) : 'One PowerPoint, Word or PDF file · Up to 100 MB';
@@ -153,17 +240,28 @@
 
   el('run').onclick = async () => {
     if (!file || busy) return;
+    let limit;
+    try { limit = target.read(); }
+    catch (e) { return tell(e.message,true); }
+    if (limit && file.size <= limit) return tell('Already within target. Keep the original for full quality.');
     busy=true;
     resetResult();
-    const controls=[el('zone'),el('run'),el('clear'),...el('options').querySelectorAll('input')];
+    const controls=[el('limit'),el('zone'),el('run'),el('clear'),...el('options').querySelectorAll('input')];
     controls.forEach(c=>c.disabled=true);
     const ext=file.name.split('.').pop().toLowerCase();
     const profile=profiles[el('options').querySelector(':checked').value];
     try {
       tell('Reading file…');
       await pause();
-      const {blob,count}=await (ext==='pdf'?pdf(file,profile):office(file,ext,profile));
+      const {blob,count}=await sizeTargets.fit(limit, amount => {
+        const settings = {
+          edge: Math.round(profile.edge * (1 - amount) + 360 * amount),
+          quality: profile.quality * (1 - amount) + .22 * amount
+        };
+        return ext==='pdf' ? pdf(file,settings) : office(file,ext,settings);
+      }, 3);
       if (blob.size>=file.size) {
+        if (limit) return tell('Target missed. No smaller copy found. Keep the original.',true);
         tell('No smaller copy at this level. Try a stronger setting or keep your original.');
         return;
       }
@@ -172,7 +270,9 @@
       el('before').textContent=formatBytes(file.size);
       el('after').textContent=formatBytes(blob.size);
       el('result').hidden=false;
-      tell((saved<.1?'<0.1':saved.toFixed(1))+'% smaller · '+(count?count+' image'+(count===1?'':'s')+' optimized':'Document structure compressed'));
+      const missed = limit && blob.size > limit;
+      const note = !limit ? '' : missed ? 'Target missed. Download exceeds the limit. ' : 'Target met. ';
+      tell(note + (saved<.1?'<0.1':saved.toFixed(1))+'% smaller · '+(count?count+' image'+(count===1?'':'s')+' optimized':'Document structure compressed'),Boolean(missed));
     } catch(e) {
       tell(/^(Signed |This document is too large|This is not a valid)/.test(e.message)?e.message:
         'Unable to compress this document. Check that it opens, is not encrypted, and has the correct file extension.',true);
