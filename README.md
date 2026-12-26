@@ -1,8 +1,15 @@
 # AnyFileConvert
 
-**A browser-based workspace for document conversion, image editing, and passport-photo preparation.**
+**[Open the live demo ↗](https://shantanukumar-01.github.io/AnyFileConvert/)** · [Download the offline ZIP](https://github.com/shantanukumar-01/AnyFileConvert/archive/refs/heads/main.zip) · [Run the tests](#testing-and-reliability)
 
-AnyFileConvert brings everyday file utilities into a single, client-side application. It is designed for students and everyday users who need quick access to file conversions and image preparation without setting up separate desktop applications or creating an account.
+Convert documents, resize images and prepare printable passport photos in your browser. You can try both tools with the built-in samples before choosing your own files.
+
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white) ![CSS](https://img.shields.io/badge/CSS-663399?style=flat-square&logo=css&logoColor=white) ![JavaScript](https://img.shields.io/badge/JavaScript-18181B?style=flat-square&logo=javascript) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0F172A?style=flat-square&logo=tailwindcss)
+
+| Image & Passport Tools | File Converter |
+|:---|:---|
+| [![Demo portrait with image dimensions and framing controls](docs/images/studio.jpg)](docs/images/studio.jpg) | [![File converter with format shortcuts and a sample queue](docs/images/converter.jpg)](docs/images/converter.jpg) |
+| Select **Load Demo Portrait** and choose **India Passport** to prepare a 35 × 45 mm photo. | Select **Try sample files**, then **Convert All** to process four files and download a ZIP. |
 
 ## Highlights
 
@@ -19,7 +26,7 @@ AnyFileConvert brings everyday file utilities into a single, client-side applica
 
 No backend, account or build tool is required.
 
-1. Download or clone this repository.
+1. Clone the repository or extract the entire ZIP. Keep `index.html`, `pdfjs-worker-bundled.js` and `xlsx-bundled.js` together in the same folder.
 2. Open `index.html` in a modern browser (Chromium is the tested browser).
 3. In **Image & Passport Tools**, select **Load Demo Portrait** or import your own image.
 4. In **File Converter**, select **Try sample files** to explore supported conversions, or add your own files.
@@ -33,17 +40,11 @@ No backend, account or build tool is required.
 - **Data conversion:** SheetJS, Marked and browser-native text handling.
 - **Batch export:** JSZip.
 
-```text
-User selects files ──▶ Browser reads local files
-                          │
-                  Select conversion or edit
-                          │
-               Process with Canvas / JS libraries
-                          │
-                 Preview and download locally
-```
+### How a conversion works
 
-The current release is deliberately packaged as a single HTML entry point with bundled client-side libraries. This makes the demo portable and avoids a separate build process.
+When you select a file, the app uses its extension and media type to offer compatible outputs. Each file has its own queue entry, so you can choose different formats in one batch. For example, PDF.js renders a PDF page into a canvas, the browser encodes the pixels as PNG, and JSZip packages multiple pages into one download.
+
+Photo sheets follow a separate path. The app calculates the print layout from the physical photo dimensions at 300 DPI. Changing the resolution of an individual photo keeps the number of copies on the 4×6 sheet consistent.
 
 ## Privacy and offline use
 
@@ -51,9 +52,17 @@ The current application does not require a server or user account for conversion
 
 ## Testing and reliability
 
-The previous Chromium test run covered 105 basic input/output conversion combinations and 17 image-size presets, plus offline checks and responsive navigation checks. These are basic functional tests, not a complete guarantee of fidelity or browser compatibility.
+The [offline smoke test](tests/smoke.py) checks tab alignment at two viewport widths, the passport layout after a DPI change, and the contents of a four-file ZIP. Run these commands from the repository root with Python 3 in a virtual environment.
 
-Suggested manual checks:
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tests/smoke.py
+```
+
+A separate Chromium test run covered 105 basic input/output combinations and 17 image presets. Those checks used sample files. Complex layouts and other browsers can produce different results.
+
+### Manual checks
 
 - Load the demo portrait and download a resized image.
 - Switch between the image studio and converter; confirm the active navigation indicator.
@@ -72,7 +81,7 @@ Suggested manual checks:
 
 ## Roadmap
 
-- More automated regression and cross-browser tests.
+- Expand automated tests to cover more formats and browsers.
 - Improve accessibility and keyboard navigation.
 - Split the larger single-file implementation into maintainable modules.
 - Explore additional document-format and layout-preservation improvements.
