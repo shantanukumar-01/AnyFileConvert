@@ -2,7 +2,7 @@
 
 **[Open the live demo ↗](https://shantanukumar-01.github.io/AnyFileConvert/)** · [Download the offline ZIP](https://github.com/shantanukumar-01/AnyFileConvert/archive/refs/heads/main.zip) · [Run the tests](#testing-and-reliability)
 
-Convert documents, resize images and prepare printable passport photos in your browser. You can try both tools with the built-in samples before choosing your own files.
+Compress presentations, convert documents, resize images and prepare printable passport photos in your browser. The image editor and converter include sample files.
 
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white) ![CSS](https://img.shields.io/badge/CSS-663399?style=flat-square&logo=css&logoColor=white) ![JavaScript](https://img.shields.io/badge/JavaScript-18181B?style=flat-square&logo=javascript) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-0F172A?style=flat-square&logo=tailwindcss)
 
@@ -10,6 +10,16 @@ Convert documents, resize images and prepare printable passport photos in your b
 |:---|:---|
 | [![Demo portrait with image dimensions and framing controls](docs/images/studio.jpg)](docs/images/studio.jpg) | [![File converter with format shortcuts and a sample queue](docs/images/converter.jpg)](docs/images/converter.jpg) |
 | Select **Load Demo Portrait** and choose **India Passport** to prepare a 35 × 45 mm photo. | Select **Try sample files**, then **Convert All** to process four files and download a ZIP. |
+
+## [Compress a PowerPoint, Word document or PDF](https://shantanukumar-01.github.io/AnyFileConvert/#compress)
+
+1. Open **Compress** and select a `.pptx`, `.docx` or `.pdf` file up to 100 MB.
+2. Start with **Balanced**. Use **High quality** for fine detail or **Smallest size** for tighter attachment limits.
+3. Select **Compress file**, compare the two sizes and download the smaller copy. Check the result before sharing it.
+
+Image-heavy files benefit most. The compressor targets embedded JPEG and PNG images in Office files and compatible RGB images in PDFs. It leaves Office slide and document XML intact. It does not re-encode videos or flatten slides into screenshots. If the result is larger, the original is kept and no download is offered.
+
+Older `.ppt` and `.doc` files need to be saved as `.pptx` and `.docx` in Office first. Avoid signed or encrypted files. Some PDFs use unsupported image encodings or masks, and large documents may exceed browser memory.
 
 ## Highlights
 
@@ -26,7 +36,7 @@ Convert documents, resize images and prepare printable passport photos in your b
 
 No backend, account or build tool is required.
 
-1. Clone the repository or extract the entire ZIP. Keep `index.html`, `pdfjs-worker-bundled.js` and `xlsx-bundled.js` together in the same folder.
+1. Clone the repository or extract the entire ZIP. Keep the JavaScript files and the `vendor/` directory alongside `index.html`.
 2. Open `index.html` in a modern browser (Chromium is the tested browser).
 3. In **Image & Passport Tools**, select **Load Demo Portrait** or import your own image.
 4. In **File Converter**, select **Try sample files** to explore supported conversions, or add your own files.
@@ -36,7 +46,7 @@ No backend, account or build tool is required.
 
 - **Frontend:** HTML, CSS, JavaScript and Tailwind CSS.
 - **Image processing:** Canvas API for resizing, cropping, rendering and compression.
-- **Documents and PDFs:** PDF.js, jsPDF and Mammoth.
+- **Documents and PDFs:** PDF.js, jsPDF, Mammoth and [pdf-lib](vendor/pdf-lib.LICENSE.md).
 - **Data conversion:** SheetJS, Marked and browser-native text handling.
 - **Batch export:** JSZip.
 
@@ -61,6 +71,13 @@ python tests/smoke.py
 ```
 
 A separate Chromium test run covered 105 basic input/output combinations and 17 image presets. Those checks used sample files. Complex layouts and other browsers can produce different results.
+
+The [compression test](tests/compression.py) generates sample documents, downloads all three results offline, checks the Office XML and reopens the PDF to verify its text and image.
+
+```sh
+python -m pip install Pillow PyMuPDF python-pptx python-docx
+python tests/compression.py
+```
 
 ### Manual checks
 

@@ -797,6 +797,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       border: 1px solid rgba(255, 255, 255, 0.09);
       box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.55);
     }
+    #cmp-options label {display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #ffffff26;border-radius:13px;cursor:pointer;background:#080e1d}
+    #cmp-options label:has(:checked),#cmp-zone.dragging {border-color:#00f5d4;background:#00f5d411}
+    #cmp-options input {accent-color:#00f5d4}
+    #cmp-options strong {font-size:14px}
+    #cmp-options small {display:block;color:#a6b4cc;font-size:12px}
+    #mode-compress [hidden] {display:none!important}
+    #cmp-status.problem {color:#fda4af}
+    @media(max-width:1050px){header .nav-pill-track button{padding-inline:10px;min-width:0}header .nav-pill-track svg{display:none}}
+    @media(max-width:900px){header .nav-pill-track + div{display:none}}
+    @media(max-width:639px){header .nav-pill-track button{padding-inline:4px;line-height:1.25}header .nav-pill-track button:first-of-type{flex-grow:1.35}}
     #nav-liquid-indicator {
       position: absolute;
       top: 0;
@@ -1053,6 +1063,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
               <path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
             </svg>
             <span>File Converter</span>
+          </button>
+          <button id="tab-compress" onclick="switchMode('compress')" class="relative z-10 flex-1 md:flex-none px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 text-slate-400 hover:text-white">
+            <svg class="w-4 h-4 text-cyanNeon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 3l6 6m-6 0h6V3m10 18-6-6m6 0h-6v6"/></svg>
+            <span>Compress</span>
           </button>
         </nav>
 
@@ -1711,6 +1725,48 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
       </section>
 
+      <section id="mode-compress" class="mode-section hidden" aria-labelledby="hero-title">
+        <div class="grid lg:grid-cols-5 gap-5">
+          <div class="holo-card p-5 lg:col-span-3">
+            <div class="flex items-center justify-between mb-4 gap-3">
+              <h3 class="font-display text-lg font-bold">Choose a document</h3>
+              <button id="cmp-clear" class="text-xs text-cyanNeon" hidden>Remove file</button>
+            </div>
+            <input id="cmp-file" type="file" accept=".pptx,.docx,.pdf" hidden>
+            <button id="cmp-zone" class="w-full rounded-2xl border-2 border-dashed border-white/20 hover:border-cyanNeon/70 bg-[#060a16]/80 flex flex-col items-center justify-center gap-5 px-4 py-12 text-center" type="button">
+              <span class="flex gap-2 font-mono text-sm font-bold">
+                <span class="px-3 py-2 rounded-lg bg-orange-400/10 text-orange-300">PPTX</span>
+                <span class="px-3 py-2 rounded-lg bg-blue-400/10 text-blue-300">DOCX</span>
+                <span class="px-3 py-2 rounded-lg bg-rose-400/10 text-rose-300">PDF</span>
+              </span>
+              <span id="cmp-name" class="font-display text-xl font-bold break-all max-w-full">Drop your file here</span>
+              <span id="cmp-info" class="text-slate-400 text-sm">One PowerPoint, Word or PDF file · Up to 100 MB</span>
+              <span id="cmp-select" class="holo-btn rounded-xl px-6 py-3 text-obsidian text-sm font-bold">Choose file</span>
+            </button>
+            <p class="text-sm text-slate-400 mt-4">For older .ppt and .doc files, use Save As in Office to create a .pptx or .docx copy first.</p>
+          </div>
+          <div class="holo-card p-5 lg:col-span-2">
+            <fieldset>
+              <legend class="font-display text-lg font-bold mb-4">Compression level</legend>
+              <div id="cmp-options" class="grid gap-2">
+                <label><input type="radio" name="level" value="light"><span><strong>High quality</strong><small>Keep fine detail for presentations and print.</small></span></label>
+                <label><input type="radio" name="level" value="balanced" checked><span><strong>Balanced</strong><small>Good for class submissions and sharing.</small></span></label>
+                <label><input type="radio" name="level" value="strong"><span><strong>Smallest size</strong><small>Reduce image detail for smaller attachments.</small></span></label>
+              </div>
+            </fieldset>
+            <button id="cmp-run" class="holo-btn w-full rounded-xl py-3 mt-5 font-bold text-obsidian disabled:opacity-50" disabled>Compress file</button>
+            <p id="cmp-status" class="text-sm mt-3 text-slate-300" role="status" aria-live="polite">Choose a file to begin.</p>
+            <div id="cmp-result" hidden class="mt-3">
+              <div class="grid grid-cols-2 gap-3 text-xs text-slate-400">
+                <div>Original<strong class="block text-white text-lg" id="cmp-before"></strong></div>
+                <div>Compressed<strong class="block text-cyanNeon text-lg" id="cmp-after"></strong></div>
+              </div>
+              <button id="cmp-download" class="w-full py-3 mt-4 rounded-xl border border-cyanNeon/60 bg-cyanNeon/10 font-semibold text-cyanNeon">Download compressed file</button>
+            </div>
+          </div>
+        </div>
+        <p class="text-sm text-slate-400 mt-5 leading-relaxed">Works best on documents with large photos. Text, animations and videos are not targeted. Results vary with image quality and format. Keep the original and check the copy before sharing. Signed and password-protected documents are unsupported.</p>
+      </section>
     </main>
 
     <!-- FOOTER -->
@@ -1862,7 +1918,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       // Initialize morphing liquid nav indicator
       const track = document.querySelector('.nav-pill-track');
       const syncHighlight = () => updateNavIndicator(
-        document.getElementById('mode-converter').classList.contains('hidden') ? 'pixel' : 'converter'
+        track.querySelector('[aria-pressed=true]')?.id.slice(4) || 'pixel'
       );
       syncHighlight();
       window.addEventListener('resize', syncHighlight);
@@ -2036,29 +2092,22 @@ https://github.com/nodeca/pako/blob/main/LICENSE
        5. NAVIGATION & LIQUID PILL INDICATOR
        ========================================================================= */
     function switchMode(mode) {
-      const pixelSec = document.getElementById('mode-pixel');
-      const convSec = document.getElementById('mode-converter');
-      const tabPixel = document.getElementById('tab-pixel');
-      const tabConv = document.getElementById('tab-converter');
+      for (const key of ['pixel','converter','compress']) {
+        document.getElementById('mode-'+key).classList.toggle('hidden',mode!==key);
+        const tab=document.getElementById('tab-'+key);
+        tab.classList.toggle('text-white',mode===key);
+        tab.classList.toggle('text-slate-400',mode!==key);
+      }
       const heroTitle = document.getElementById('hero-title');
       const heroSub = document.getElementById('hero-subtitle');
 
       if (mode === 'pixel') {
-        pixelSec.classList.remove('hidden');
-        convSec.classList.add('hidden');
-        tabPixel.classList.add('text-white');
-        tabPixel.classList.remove('text-slate-400');
-        tabConv.classList.remove('text-white');
-        tabConv.classList.add('text-slate-400');
         heroTitle.innerHTML = 'Image Resizer <span class="bg-gradient-to-r from-cyanNeon via-violetNeon to-magentaNeon bg-clip-text text-transparent">&amp; Passport Photo Maker</span>';
         heroSub.textContent = 'Resize and compress images, choose a passport photo size or create a printable 4×6 sheet. For PDFs and documents, select File Converter.';
+      } else if (mode === 'compress') {
+        heroTitle.innerHTML = 'Compress <span class="bg-gradient-to-r from-cyanNeon via-violetNeon to-magentaNeon bg-clip-text text-transparent">PowerPoint, Word &amp; PDF</span>';
+        heroSub.textContent = 'Shrink embedded images directly in your browser. Compare file sizes before downloading a copy.';
       } else {
-        convSec.classList.remove('hidden');
-        pixelSec.classList.add('hidden');
-        tabConv.classList.add('text-white');
-        tabConv.classList.remove('text-slate-400');
-        tabPixel.classList.remove('text-white');
-        tabPixel.classList.add('text-slate-400');
         heroTitle.innerHTML = 'Free <span class="bg-gradient-to-r from-magentaNeon via-violetNeon to-cyanNeon bg-clip-text text-transparent">Online File Converter</span>';
         heroSub.textContent = 'Convert PDF to Word, JPG to PDF, Word to PDF or Excel to CSV. Choose one file or convert several at once.';
       }
@@ -4365,5 +4414,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         .replace(/'/g, '&#39;');
     }
   </script>
+  <script src="vendor/pdf-lib.min.js"></script>
+  <script src="compress.js"></script>
 </body>
 </html>
