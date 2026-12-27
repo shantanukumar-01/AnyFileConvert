@@ -1,0 +1,53 @@
+name: Browser checks and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser and test dependencies
+        run: |
+          python -m pip install playwright==1.56.0 Pillow==11.3.0 PyMuPDF==1.26.6 python-docx==1.2.0 python-pptx==1.0.2
+          python -m playwright install --with-deps chromium
+      - name: Check JavaScript, offline assets and generated pages
+        run: |
+          for file in *.js; do node --check "$file"; done
+          python tests/guides.py
+          git diff --exit-code
+          python tests/audit.py
+      - name: Verify exports, interactions and offline workflows
+        run: |
+          for test in smoke compression targets workspace newtools; do
+            python -u "tests/$test.py"
+          done
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish a new version once
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(cat VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          if ! gh release view "v$version" >/dev/null 2>&1; then
+            gh release create "v$version" --target "$GITHUB_SHA" --title "AnyFileConvert $version" --notes-file CHANGELOG.md
+          fi

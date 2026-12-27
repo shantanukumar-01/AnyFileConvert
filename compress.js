@@ -95,6 +95,7 @@ window.sizeTargets = (() => {
     balanced: {edge: 1600, quality: .74},
     strong: {edge: 1000, quality: .52}
   };
+  const job=processing('cmp-progress');
   const pause = () => new Promise(resolve => setTimeout(resolve, 0));
   const maxPixels = 32000000;
   let file, output, busy = false, files = [];
@@ -122,6 +123,7 @@ window.sizeTargets = (() => {
     el('status').classList.toggle('problem', problem);
   }
   function resetResult() {
+    job.reset();
     output = null;
     el('list').replaceChildren();
     el('progress').hidden = true;
@@ -193,6 +195,7 @@ window.sizeTargets = (() => {
     const images = entries.filter(e => /^(ppt|word)\/media\/[^/]+\.(jpe?g|png)$/i.test(e.name));
     let count = 0;
     for (const [i, entry] of images.entries()) {
+      await job.step();
       tell('Checking image ' + (i+1) + ' of ' + images.length + '…');
       const bytes = await entry.async('uint8array');
       if (bytes.length < 4096) continue;
@@ -227,7 +230,7 @@ window.sizeTargets = (() => {
     let count=0;
     for(const [i,[ref,stream]] of images.entries()){
       tell('Checking PDF image '+(i+1)+' of '+images.length+'…');
-      await pause();
+      await job.step();
       const d=stream.dict, read=k=>d.lookup(name(k))?.toString();
       const w=Number(read('Width')),h=Number(read('Height'));
       const color=d.lookup(name('ColorSpace'));
@@ -297,6 +300,7 @@ window.sizeTargets = (() => {
     let limit;
     try { limit = target.read(); } catch (e) { return tell(e.message,true); }
     if (limit && files.every(f=>f.size<=limit)) return tell('Already within target. Keep the original for full quality.');
+    if(!job.begin(()=>el('run').click()))return;
     busy=true;
     resetResult();
     const controls=[el('limit'),el('zone'),el('run'),el('clear'),...el('options').querySelectorAll('input')];
@@ -311,11 +315,12 @@ window.sizeTargets = (() => {
       let missed=0, errors=0, before=0, after=0;
       for (const [i,src] of files.entries()) {
         tell('Processing '+(i+1)+' of '+files.length+'…');
-        await pause();
+        await job.step(i/files.length);
         const row=document.createElement('p');
         if (batch) el('list').append(row);
         try {
           const {blob}=await compressOne(src,profile,limit);
+          await job.step((i+1)/files.length);
           const over=limit && blob.size>limit;
           if (over) missed++;
           before+=src.size;
@@ -326,7 +331,7 @@ window.sizeTargets = (() => {
           else if (src===blob) return tell(limit?'Target missed. No smaller copy found.':'No smaller copy at this level. Keep the original.',!!limit);
           else output=blob;
         } catch (err) {
-          if (!batch) throw err;
+          if (!batch || err.name==='AbortError') throw err;
           errors++;
           row.textContent=src.name+' · unable to process, omitted from ZIP';
         }
@@ -337,17 +342,22 @@ window.sizeTargets = (() => {
         tell('Preparing ZIP…');
         output=await archive.generateAsync({type:'blob'},m=>meter.value=files.length+m.percent/100);
       }
+      await job.step(1);
       meter.value=meter.max;
       el('before').textContent=formatBytes(before);
       el('after').textContent=formatBytes(after);
       el('result').hidden=false;
+      el('after').animate?.([{opacity:.3,transform:'translateY(6px)'},{opacity:1,transform:'none'}],400);
       const note=!limit?'':missed?'Target missed. '+missed+' over limit. ':'Target met. ';
       tell(note+(100*(1-after/before)).toFixed(1)+'% saved'+(batch?' before ZIP packaging.':'')+
         (errors?' '+errors+' skipped.':''),!!(missed||errors));
     } catch(e) {
+      output=null;
+      if(e.name==='AbortError')return tell('Compression cancelled.');
       tell(/^(Signed |This document is too large|This is not a valid|Image exceeds)/.test(e.message)?e.message:
         'Unable to compress. Check the file format and encryption.',true);
     } finally {
+      job.finish(!output);
       busy=false;
       meter.hidden=true;
       controls.forEach(c=>c.disabled=false);

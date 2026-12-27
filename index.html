@@ -11,7 +11,7 @@
   <meta property="og:type" content="website">
   <meta property="og:title" content="AnyFileConvert – Free Online File Converter &amp; Image Resizer">
   <meta property="og:description" content="Convert PDF, Word, Excel, JPG, PNG and more online for free. Resize images, compress photos and create passport photos. No signup or file uploads required.">
-  <meta name="twitter:card" content="summary">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="AnyFileConvert – Free Online File Converter &amp; Image Resizer">
   <meta name="twitter:description" content="Convert PDF, Word, Excel, JPG, PNG and more online for free. Resize images, compress photos and create passport photos. No signup or file uploads required.">
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "AnyFileConvert", "description": "Convert PDF, Word, Excel, JPG, PNG and more online for free. Resize images, compress photos and create passport photos. No signup or file uploads required.", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "featureList": ["File conversion", "Image resizing and compression", "Passport photo sheets", "Batch conversion", "Image to PDF"]}</script>
@@ -997,6 +997,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
   </style>
 <link rel="stylesheet" href="studio.css">
+  <link rel="stylesheet" href="home.css">
+  <link rel="icon" href="icon192.png">
+  <meta property="og:image" content="https://shantanukumar-01.github.io/AnyFileConvert/share.png">
+  <meta name="twitter:image" content="https://shantanukumar-01.github.io/AnyFileConvert/share.png">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon192.png">
   <link rel="canonical" href="https://shantanukumar-01.github.io/AnyFileConvert/">
@@ -1028,7 +1032,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
         <!-- Brand Logo -->
         <div class="flex items-center gap-3 w-full md:w-auto justify-between md:justify-start">
-          <div class="flex items-center gap-3 group cursor-pointer" onclick="window.scrollTo({top:0, behavior:'smooth'})">
+          <div class="flex items-center gap-3 group cursor-pointer" onclick="switchMode('home')">
             <div class="relative w-10 h-10 rounded-xl bg-gradient-to-br from-cyanNeon via-violetNeon to-magentaNeon p-[1.5px] shadow-[0_0_20px_rgba(0,245,212,0.35)]">
               <div class="w-full h-full rounded-[10px] bg-[#060913] flex items-center justify-center">
                 <svg class="w-6 h-6 text-cyanNeon group-hover:rotate-90 transition-transform duration-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1047,6 +1051,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
             </div>
           </div>
 
+          <button id="open-search" aria-label="Search tools" title="Search tools (Ctrl + K)">⌕</button>
           <button id="theme" aria-label="Switch color theme">Light mode</button>
           <!-- Mobile Privacy Badge -->
           <div class="flex md:hidden items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyanNeon/10 border border-cyanNeon/30 text-[10px] font-mono text-cyanNeon">
@@ -1058,6 +1063,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <!-- Morphing Liquid-Pill Mode Switcher -->
         <nav class="nav-pill-track p-1 rounded-full flex items-center w-full md:w-auto justify-center" aria-label="Workspace Switcher">
           <div id="nav-liquid-indicator"></div>
+          <button id="tab-home" onclick="switchMode('home')" class="relative z-10 rounded-full font-semibold text-sm">Home</button>
           <button id="tab-pixel" onclick="switchMode('pixel')"
             class="relative z-10 flex-1 md:flex-none px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors text-white">
             <svg class="w-4 h-4 text-cyanNeon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1065,7 +1071,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
               <circle cx="8.5" cy="8.5" r="1.5"></circle>
               <polyline points="21 15 16 10 5 21"></polyline>
             </svg>
-            <span>Image &amp; Passport Tools</span>
+            <span title="Image &amp; Passport Tools">Images</span>
           </button>
           <button id="tab-converter" onclick="switchMode('converter')"
             class="relative z-10 flex-1 md:flex-none px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-colors text-slate-400 hover:text-white">
@@ -1075,7 +1081,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
               <path d="M7 22l-4-4 4-4"></path>
               <path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
             </svg>
-            <span>File Converter</span>
+            <span>Convert</span>
           </button>
           <button id="tab-compress" onclick="switchMode('compress')" class="relative z-10 flex-1 md:flex-none px-4 sm:px-6 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 text-slate-400 hover:text-white">
             <svg class="w-4 h-4 text-cyanNeon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 3l6 6m-6 0h6V3m10 18-6-6m6 0h-6v6"/></svg>
@@ -1097,7 +1103,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     </header>
 
     <!-- HERO SUB-BANNER WITH LIVE ANIMATED STATS -->
-    <section class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 pb-2">
+    <section id="subhero" hidden class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-6 pb-2">
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] font-mono text-slate-300 mb-2">
@@ -1138,7 +1144,30 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <!-- #######################################################################
            MODE 1: PIXEL & PASSPORT STUDIO
            ####################################################################### -->
-      <section id="mode-pixel" class="mode-section space-y-6">
+      <section id="mode-home" class="mode-section">
+          <div id="intro">
+            <div class="intro-copy">
+              <div class="local"><span></span> On-device processing</div>
+              <h2>One place for<br><em>all your files.</em></h2>
+              <p>Convert, compress and edit files right in your browser. Your files stay on this device.</p>
+            </div>
+            <input type="file" id="incoming" multiple hidden>
+            <div id="launchpad">
+              <div class="art"><div>PDF</div><div>JPG</div><span id="upload-icon"></span></div>
+              <h3>Drop files here</h3><p>Get tool suggestions for your files</p>
+              <button id="pick" type="button">Choose files</button>
+              <div id="chosen" hidden><strong id="picked-name"></strong><button id="forget">Clear</button></div>
+            </div>
+          </div>
+          <div id="library-heading"><h2 id="library-title">Explore tools</h2>
+            <label class="search-box"><span id="lens"></span><input id="finder" placeholder="Search tools" type="search" aria-label="Search all tools"><kbd>Ctrl K</kbd></label>
+          </div>
+          <div id="categories" aria-label="Categories"></div>
+          <div id="cards"></div>
+          <div id="customize"><label>Accent <select id="accent"><option value="mint">Mint</option><option value="sky">Sky</option><option value="lilac">Lilac</option><option value="peach">Peach</option></select></label>
+            <button id="clear-tools">Clear recent tools</button><a href="guides.html">All tool guides ↗</a></div>
+        </section>
+        <section id="mode-pixel" class="mode-section hidden space-y-6">
 
         <!-- TOP WORKSPACE GRID: Left = Canvas Stage & Dropzone | Right = Controls -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -1304,7 +1333,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
               <button id="compare-toggle" aria-expanded="false">Compare</button></div>
               <div id="compare-panel" hidden>
                 <p>Original (left) · Export (right)</p>
-                <div id="split-view"><canvas id="before-view"></canvas><canvas id="after-view"></canvas></div>
+                <label>Comparison zoom<input id="comparison-zoom" type="range" min="100" max="300" value="100"></label><div id="split-view"><canvas id="before-view"></canvas><canvas id="after-view"></canvas></div>
                 <input aria-label="Comparison divider" id="divider" type="range" min="0" max="100" value="50">
                 <p id="compare-note" role="status"></p>
               </div>
@@ -1990,7 +2019,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       // Initialize morphing liquid nav indicator
       const track = document.querySelector('.nav-pill-track');
       const syncHighlight = () => updateNavIndicator(
-        track.querySelector('[aria-pressed=true]')?.id.slice(4) || 'pixel'
+        track.querySelector('[aria-pressed=true]')?.id.slice(4) || 'home'
       );
       syncHighlight();
       window.addEventListener('resize', syncHighlight);
@@ -2164,7 +2193,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
        5. NAVIGATION & LIQUID PILL INDICATOR
        ========================================================================= */
     function switchMode(mode) {
-      for (const key of ['pixel','converter','compress','tools']) {
+      document.getElementById('subhero').hidden=mode==='home';
+      window.visitMode?.(mode);
+      for (const key of ['home','pixel','converter','compress','tools']) {
         document.getElementById('mode-'+key).classList.toggle('hidden',mode!==key);
         const tab=document.getElementById('tab-'+key);
         tab.classList.toggle('text-white',mode===key);
@@ -3616,7 +3647,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
     }
 
+    let conversionJob;
     async function convertAllQueuedFiles() {
+      conversionJob ||= processing('btn-convert-all');
+      if(conversionJob.busy)return;
       const pending = converterState.queue.filter((j) => j.status !== 'done');
       if (pending.length === 0) {
         showToast('All Done', 'All queued files are already converted!', 'info');
@@ -3624,13 +3658,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
 
       triggerScanEffect('converter-dropzone-card', 900);
+      conversionJob.begin(convertAllQueuedFiles);
       let successCount = 0;
-      for (const job of pending) {
+      for (const [index,job] of pending.entries()) {
         job.status = 'converting';
         job.error = '';
         renderConverterQueue();
         try {
+          await conversionJob.step(index/pending.length);
           const { blob, filename } = await executeConversion(job.file, job.ext, job.category, job.targetFormat);
+          await conversionJob.step((index+1)/pending.length);
           job.resultBlob = blob;
           job.resultFilename = filename;
           job.status = 'done';
@@ -3638,10 +3675,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         } catch (err) {
           job.status = 'error';
           job.error = err.message || 'Conversion failed.';
+          if(err.name==='AbortError'){renderConverterQueue();break;}
         }
         renderConverterQueue();
       }
 
+      conversionJob.finish(successCount<pending.length);
       if (successCount > 0) {
         spawnCelebrationParticles();
         showToast('Batch Conversion Finished', `Successfully converted ${successCount} of ${pending.length} file(s).`, 'success');
@@ -4471,12 +4510,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     }
   </script>
   <script src="vendor/pdf-lib.min.js"></script>
+  <script src="jobs.js"></script>
+  <script src="advanced.js"></script>
+  <script src="visual.js"></script>
   <script src="compress.js"></script>
   <script src="vendor/pdf-encrypt.umd.js"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/tesseract.min.js"></script>
   <script src="slides.js"></script>
   <script src="tools.js"></script>
+  <dialog id="palette" aria-label="Find a tool"><div><input id="command" type="search" aria-label="Find a tool" placeholder="Find a tool…"><button id="dismiss" aria-label="Close search">Esc</button></div><section id="matches"></section></dialog>
   <script src="studio.js"></script>
+  <script src="catalog.js"></script>
+  <script src="home.js"></script>
 </body>
 </html>

@@ -2,7 +2,9 @@
 (() => {
   const $ = id => document.getElementById(id);
   const menu=$('tool-menu'), form=$('tool-form'), input=$('tool-files'), results=$('tool-results');
+  const job=processing('tool-progress');
   const actions={
+    ...advanced.defs,
     merge:['PDF','Merge PDFs','Select at least two PDFs. Enter the file numbers in the order you want.', '.pdf','<label>File order<input id="order" placeholder="1, 2"></label>',true],
     split:['PDF','Split PDF','Download a ZIP with one PDF per page. Up to 200 pages.', '.pdf'],
     arrange:['PDF','Reorder & rotate','Enter page numbers in any order. Leave blank for all pages. Rotation applies to the selected pages.', '.pdf',
@@ -32,6 +34,7 @@
   };
   let current, previewURL;
   function clear(){
+    window.visualEditor?.dispose();job.reset();
     if(previewURL) URL.revokeObjectURL(previewURL);
     results.replaceChildren();
     status('');
@@ -40,6 +43,7 @@
     if(form.disabled)return;
     clear();
     current=key;
+    window.recordTool?.(key);
     const [,title,guide,accept,fields,multiple]=actions[key];
     for(const btn of menu.children)btn.setAttribute('aria-pressed',String(btn.id==='tool-'+key));
     $('tool-title').textContent=title;
@@ -59,6 +63,7 @@
     menu.append(b);
   }
   select('merge');
+  window.toolActions=actions;
   form.oninput=()=>{clear(); if(current==='merge')status([...input.files].map((f,i)=>(i+1)+'. '+f.name).join(' · '));};
   function button(label,click){
     const b=document.createElement('button');
@@ -117,6 +122,7 @@
       if(count>200)throw Error('Split up to 200 pages at once.');
       let sum=0;
       for(let i=0;i<count;i++){
+        await job.step(i/count);
         status('Extracting page '+(i+1),100*i/count);
         const doc=await PDFDocument.create();
         doc.addPage((await doc.copyPages(source,[i]))[0]);
@@ -248,6 +254,7 @@
         source.src=url;
       });
       if(!Number.isFinite(source.duration)||!source.duration)throw Error('Use a file with a known duration.');
+      if(current==='soundtrack' && source.audioTracks?.length===0)throw Error('No audio track detected.');
       ctx.createMediaElementSource(source).connect(dest);
       if(video){
         if(!source.videoWidth)throw Error('Select a video file.');
@@ -270,7 +277,9 @@
         const fail=()=>reject(Error('Recording failed or was cancelled. Keep this tab visible.'));
         rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
         rec.onstop=resolve;
-        $('media-stop').onclick=source.onerror=rec.onerror=fail;
+        job.media(rec,source,fail);
+        $('media-stop').hidden=true;
+        source.onerror=rec.onerror=fail;
         source.onended=()=>{if(rec.state==='recording')rec.stop();};
         rec.start(1000);
         source.play().catch(fail);
@@ -281,7 +290,9 @@
       });
       const blob=new Blob(chunks,{type:type.split(';')[0]});
       if(!blob.size)throw Error('No output. Try another format.');
-      offer(blob,current+'.webm',current);
+      if(current==='soundtrack'&&source.webkitAudioDecodedByteCount===0)throw Error('No audio track detected.');
+      offer(blob,current+'.webm',video?'video':'audio');
+      if(current==='soundtrack')return 'Audio track exported.';
       return blob.size>=file.size?'Output is larger. Keep your original.':Math.round(100*(1-blob.size/file.size))+'% smaller.';
     } finally {
       if(rec?.state==='recording')rec.stop();
@@ -298,24 +309,34 @@
     const files=[...input.files];
     if(current!=='qr'&&!files.length)return status('Choose a file first.');
     if(files.length>200||files.reduce((n,f)=>n+f.size,0)>200000000)return status('Choose up to 200 files totaling 200 MB.');
+    if(!job.begin(()=>$('tool-run').click()))return;
+    let failed=false;
     form.disabled=true;
     for(const b of menu.children)b.disabled=true;
     status('Processing on this device…',-1);
     try {
       await new Promise(r=>setTimeout(r,20));
       let note;
-      switch(current){
-        case 'audio':case 'video':note=await transcode(files[0]);break;
+      await job.step(0);
+      if(current in advanced.defs && current!=='soundtrack'){
+        await advanced.run(current,files[0],offer,status,job);
+        if(['edit','scan'].includes(current))note='Make your edits below, then export.';
+      }else switch(current){
+        case 'soundtrack':case 'audio':case 'video':note=await transcode(files[0]);break;
         case 'zip':case 'extract':await archiveTools(files);break;
         case 'cut':case 'qr':await picture(files[0]);break;
         case 'ocr':await recognize(files[0]);break;
         case 'slides':offer(await slidesToPDF(files[0],status),'slides.pdf');note='Check the basic slide layout before sharing.';break;
         default:await pdfTools(files);
       }
+      await job.step(1);
       status(note||'Ready. Review your result below.');
     } catch(e){
+      failed=true;clear();
+      if(e.name==='AbortError')return status('Cancelled.');
       status('Unable to finish. '+String(e.message||'Check your input.').slice(0,160));
     } finally {
+      job.finish(failed);
       form.disabled=false;
       for(const b of menu.children)b.disabled=false;
     }
